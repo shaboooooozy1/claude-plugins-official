@@ -30,7 +30,8 @@ Create or update `.claude/personalize.local.md` in the current project.
 8. Preserve the existing markdown body unless new custom rules are explicitly
    supplied.
 9. Recommend adding `.claude/personalize.local.md` to `.gitignore` when it is
-   not already ignored. Do not modify `.gitignore` without confirmation.
+   not already ignored, and note that the session-start hook ignores a profile
+   that git tracks. Do not modify `.gitignore` without confirmation.
 10. Report the saved path and note that the profile applies on the next
     session start.
 

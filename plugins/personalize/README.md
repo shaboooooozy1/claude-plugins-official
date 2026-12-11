@@ -14,7 +14,16 @@ Preferences are stored in `.claude/personalize.local.md` in the current
 project. The file is user-managed and intended to stay local rather than be
 committed.
 
-Requires `python3` on `PATH` for profile injection at session start.
+Because the profile is added to every session, the hook only loads one that
+is yours: a profile that git tracks (committed or staged, directly or through
+a symlink) is ignored with a notice, so a cloned repository cannot ship
+preferences for you. Inside a git checkout the hook also skips the profile
+when git cannot confirm it is untracked. The loaded text is presented to
+Claude as working-style preferences from a local file, not as instructions
+from you.
+
+Requires `python3` on `PATH` for profile injection at session start, and
+`git` when the project is a git checkout.
 
 ## Usage
 
