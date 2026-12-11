@@ -2,7 +2,7 @@
 name: "productivity:log"
 description: "Log a completed task to the active productivity session."
 argument-hint: "<task description>"
-allowed-tools: [Bash]
+allowed-tools: ['Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session.py" log *)']
 ---
 
 # Log Completed Task
@@ -11,24 +11,20 @@ Append a completed task entry to the active productivity session.
 
 ## Steps
 
-1. **Read active session:**
+1. **Check arguments.** If `$ARGUMENTS` is empty, ask the user what task to log and stop.
+
+2. **Append the task** with the bundled script. Pass `$ARGUMENTS` unchanged as one single-quoted argument, writing any single quote inside it as `'\''`:
    ```sh
-   cat ~/.claude/productivity/active-session.json 2>/dev/null
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session.py" log '<task>'
    ```
-   If the file does not exist, tell the user to run `/productivity:start` first and stop.
-
-2. **Check arguments.** If `$ARGUMENTS` is empty, ask the user what task to log and stop.
-
-3. **Append the task** to the `tasks` array. Use `date -u +"%Y-%m-%dT%H:%M:%SZ"` as `logged_at`:
+   The script adds this entry to the `tasks` array in `~/.claude/productivity/active-session.json`, keeps the existing tasks, and prints the entry with the running task count:
    ```json
    { "description": "<task>", "logged_at": "<ISO 8601 datetime>" }
    ```
-   Use a `python3 -c` one-liner to parse and rewrite the JSON — do not require jq.
+   If it reports that there is no active session, tell the user to run `/productivity:start` first and stop.
 
-4. **Save** the updated JSON back to `~/.claude/productivity/active-session.json`.
-
-5. **Confirm:** show the logged task and running task count (e.g., "Logged: Set up JWT middleware (3 tasks total)").
+3. **Confirm:** show the logged task and running task count (e.g., "Logged: Set up JWT middleware (3 tasks total)").
 
 ## Notes
 
-- Do not discard existing tasks when saving.
+- Only the command above is pre-approved. Do not read or write the session file any other way.

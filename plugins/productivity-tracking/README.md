@@ -14,6 +14,8 @@ Track what you accomplish during Claude Code sessions. Set goals at the start, l
 
 Sessions are stored as JSON at `~/.claude/productivity/active-session.json`. A Stop hook increments a turn counter each time Claude finishes responding, giving you a rough measure of how many exchanges the session took.
 
+The three commands read and write the session only through the bundled `scripts/session.py`, and that script is the single Bash command each skill pre-approves; anything else Claude tries to run while a command is active still goes through the normal permission prompt. Requires `python3` on `PATH`.
+
 ## Example
 
 ```

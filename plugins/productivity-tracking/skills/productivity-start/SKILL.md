@@ -2,7 +2,7 @@
 name: "productivity:start"
 description: "Start a new productivity tracking session with optional semicolon-separated goals."
 argument-hint: "[goal1; goal2; ...]"
-allowed-tools: [Bash]
+allowed-tools: ['Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session.py" start *)']
 ---
 
 # Start Productivity Session
@@ -11,12 +11,11 @@ Initialize a new session file at `~/.claude/productivity/active-session.json` an
 
 ## Steps
 
-1. **Create the data directory:**
+1. **Start the session** with the bundled script. Pass `$ARGUMENTS` unchanged as one single-quoted argument, writing any single quote inside it as `'\''` (leave the argument out when it is empty):
    ```sh
-   mkdir -p ~/.claude/productivity
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session.py" start '<goals>'
    ```
-
-2. **Build session JSON.** Use `date -u +"%Y-%m-%dT%H:%M:%SZ"` for `started_at` and `date +%s` for the numeric session id. Parse goals from `$ARGUMENTS` by splitting on `;` and trimming whitespace (empty string → empty goals array):
+   The script creates `~/.claude/productivity/`, splits the goals on `;`, trims whitespace (empty string → empty goals array), and writes `~/.claude/productivity/active-session.json` (overwriting any existing file):
    ```json
    {
      "id": "<unix-timestamp>",
@@ -26,13 +25,13 @@ Initialize a new session file at `~/.claude/productivity/active-session.json` an
      "turns": 0
    }
    ```
+   It prints the new session as JSON.
 
-3. **Write to** `~/.claude/productivity/active-session.json` (overwrite any existing file) using a `python3 -c` one-liner.
-
-4. **Confirm** to the user: show start time and the goals list. If no goals, print "No goals set". Keep it to one short message.
+2. **Confirm** to the user: show start time and the goals list. If no goals, print "No goals set". Keep it to one short message.
 
 ## Notes
 
+- Only the command above is pre-approved. Do not read or write the session file any other way.
 - Overwriting an existing session starts fresh — no warning needed.
 - Goals are reminders only; they are not automatically marked complete.
 - Example: `/productivity:start Build auth module; Write tests; Update docs`
