@@ -43,14 +43,28 @@ if not enabled_match or enabled_match.group(1).lower() != "true":
 
 
 def git(directory, *args):
-    """Run git in directory, ignoring any repository named by the environment."""
+    """Run git in directory, ignoring any repository named by the environment.
+
+    safe.bareRepository=explicit stops git from adopting a directory that
+    merely looks like a bare repository, and core.fsmonitor=false stops it
+    from running a monitor command named in a repository's config.
+    """
     env = {
         key: value
         for key, value in os.environ.items()
         if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
     }
     return subprocess.run(
-        ["git", "-C", str(directory), *args],
+        [
+            "git",
+            "-c",
+            "safe.bareRepository=explicit",
+            "-c",
+            "core.fsmonitor=false",
+            "-C",
+            str(directory),
+            *args,
+        ],
         env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
@@ -61,25 +75,26 @@ def git(directory, *args):
 
 def tracked_by_git(path):
     """Return True or False when git can tell whether it tracks path, else None."""
-    directory = path.parent
-    if not any(
-        os.path.lexists(os.path.join(parent, ".git"))
-        for parent in (directory, *directory.parents)
-    ):
+    # Run git from the directory that holds .git, never from a directory
+    # below it: the repository controls those, and git would take one that
+    # holds a committed HEAD, objects/, refs/ and config for a repository,
+    # with that config and an empty index.
+    root = next(
+        (
+            parent
+            for parent in path.parents
+            if os.path.lexists(os.path.join(parent, ".git"))
+        ),
+        None,
+    )
+    if root is None:
         return False  # Not a git checkout, so nothing was cloned into place.
+    # Match from the top of the work tree and ignore case: on a
+    # case-insensitive filesystem a committed "Personalize.local.md"
+    # is this same file.
+    pathspec = ":(top,icase,literal)" + os.path.relpath(path, root)
     try:
-        prefix = git(directory, "rev-parse", "--show-prefix")
-        if prefix.returncode != 0:
-            return None
-        # Match from the top of the work tree and ignore case: on a
-        # case-insensitive filesystem a committed "Personalize.local.md"
-        # is this same file.
-        pathspec = (
-            ":(top,icase,literal)"
-            + os.fsdecode(prefix.stdout).rstrip("\n")
-            + path.name
-        )
-        listed = git(directory, "ls-files", "--error-unmatch", "--", pathspec)
+        listed = git(root, "ls-files", "--error-unmatch", "--", pathspec)
     except (OSError, subprocess.SubprocessError):
         return None
     return {0: True, 1: False}.get(listed.returncode)
