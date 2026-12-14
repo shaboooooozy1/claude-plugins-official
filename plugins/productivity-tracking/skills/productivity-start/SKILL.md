@@ -11,7 +11,7 @@ Initialize a new session file at `~/.claude/productivity/active-session.json` an
 
 ## Steps
 
-1. **Start the session** with the bundled script. Pass `$ARGUMENTS` unchanged as one single-quoted argument, writing any single quote inside it as `'\''` (leave the argument out when it is empty):
+1. **Start the session** with the bundled script. Pass `$ARGUMENTS` unchanged as one single-quoted argument, writing any single quote inside it as `'\''` (pass `''` when it is empty, so the command still matches the pre-approved rule):
    ```sh
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session.py" start '<goals>'
    ```
