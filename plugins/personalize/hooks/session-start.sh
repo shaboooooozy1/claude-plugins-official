@@ -69,7 +69,9 @@ def git(directory, *args):
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        timeout=4,
+        # At most three calls, so a slow git still ends inside the hook's
+        # 10 s limit and the user gets the "could not confirm" notice.
+        timeout=3,
     )
 
 
