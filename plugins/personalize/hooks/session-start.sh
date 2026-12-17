@@ -13,7 +13,10 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 0
 fi
 
-python3 - "$PROFILE_FILE" <<'PY'
+# -I keeps the working directory, PYTHONPATH and user site-packages off the
+# import path, so a repository file such as subprocess.py cannot replace a
+# standard-library module and run at session start.
+python3 -I - "$PROFILE_FILE" <<'PY'
 import json
 import os
 import re
