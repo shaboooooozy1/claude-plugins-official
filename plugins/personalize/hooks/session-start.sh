@@ -100,8 +100,9 @@ def tracked_by_git(path):
         return False  # Not a git checkout, so nothing was cloned into place.
     # Match from the top of the work tree and ignore case: on a
     # case-insensitive filesystem a committed "Personalize.local.md"
-    # is this same file.
-    pathspec = ":(top,icase,literal)" + os.path.relpath(path, root)
+    # is this same file. Git does not normalize a top pathspec, so build it
+    # with forward slashes, as index paths are, even on native Windows Python.
+    pathspec = ":(top,icase,literal)" + path.relative_to(root).as_posix()
     try:
         listed = git(root, "ls-files", "--error-unmatch", "--", pathspec)
     except (OSError, subprocess.SubprocessError):
