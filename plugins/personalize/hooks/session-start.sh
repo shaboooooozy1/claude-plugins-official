@@ -51,11 +51,15 @@ def git(directory, *args):
     safe.bareRepository=explicit stops git from adopting a directory that
     merely looks like a bare repository, and core.fsmonitor=false stops it
     from running a monitor command named in a repository's config.
+    GIT_LITERAL_PATHSPECS is dropped because it turns off the pathspec
+    magic that tracked_by_git relies on, so a tracked profile would look
+    untracked.
     """
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+        if key
+        not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_LITERAL_PATHSPECS")
     }
     return subprocess.run(
         [
