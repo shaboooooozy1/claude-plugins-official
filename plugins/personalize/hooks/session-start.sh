@@ -53,14 +53,22 @@ def git(directory, *args):
     from running a monitor command named in a repository's config.
     GIT_LITERAL_PATHSPECS is dropped because it turns off the pathspec
     magic that tracked_by_git relies on, so a tracked profile would look
-    untracked.
+    untracked. The other pathspec switches go too, so the magic alone sets
+    what the pathspec means (GIT_GLOB_PATHSPECS with GIT_NOGLOB_PATHSPECS
+    makes git exit 128), and GIT_COMMON_DIR goes with GIT_DIR because it
+    also names a repository.
     """
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key
-        not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_LITERAL_PATHSPECS")
-    }
+    dropped = (
+        "GIT_DIR",
+        "GIT_COMMON_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_LITERAL_PATHSPECS",
+        "GIT_GLOB_PATHSPECS",
+        "GIT_NOGLOB_PATHSPECS",
+        "GIT_ICASE_PATHSPECS",
+    )
+    env = {key: value for key, value in os.environ.items() if key not in dropped}
     return subprocess.run(
         [
             "git",
