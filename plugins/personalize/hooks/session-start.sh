@@ -17,6 +17,7 @@ fi
 # import path, so a repository file such as subprocess.py cannot replace a
 # standard-library module and run at session start.
 python3 -I - "$PROFILE_FILE" <<'PY'
+import functools
 import json
 import os
 import re
@@ -45,6 +46,58 @@ if not enabled_match or enabled_match.group(1).lower() != "true":
     sys.exit(0)
 
 
+def is_within(path, directory):
+    """Return True when path, with links resolved, is directory or below it."""
+    path, directory = (os.path.normcase(os.path.realpath(p)) for p in (path, directory))
+    try:
+        return os.path.commonpath([directory, path]) == directory
+    except ValueError:  # On different Windows drives.
+        return False
+
+
+@functools.lru_cache(maxsize=None)
+def find_git():
+    """Return the absolute path of a git the project cannot have supplied, or None.
+
+    Popen would also look for a bare "git" in the working directory, which
+    is the project: on Windows CreateProcess searches it before PATH, and
+    cwd= and env= do not change that; on POSIX an empty, "." or relative
+    PATH entry is resolved against it. So only absolute PATH entries are
+    searched, for git.exe on Windows, and a git inside the project or the
+    checkout that holds it is skipped, because the repository decides what
+    is there. A directory that holds your home directory is your own, so it
+    stays searched: a git installed for your user alone (~/.local, scoop,
+    %LOCALAPPDATA%) still works when Claude Code starts in your home.
+    """
+    project = Path(os.path.realpath(profile_path.parent.parent))
+    checkout = next(
+        (d for d in (project, *project.parents) if os.path.lexists(d / ".git")),
+        None,
+    )
+    home = os.path.expanduser("~")
+    untrusted = [
+        directory
+        for directory in (project, checkout)
+        if directory is not None
+        and not (os.path.isabs(home) and is_within(home, directory))
+    ]
+    name = "git.exe" if os.name == "nt" else "git"
+    for entry in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        # On Windows "\bin" is relative to the current drive, so require one.
+        if not os.path.isabs(entry) or (
+            os.name == "nt" and not os.path.splitdrive(entry)[0]
+        ):
+            continue
+        candidate = os.path.realpath(os.path.join(entry, name))
+        if (
+            os.path.isfile(candidate)
+            and os.access(candidate, os.X_OK)
+            and not any(is_within(candidate, d) for d in untrusted)
+        ):
+            return candidate
+    return None
+
+
 def git(directory, *args):
     """Run git in directory, ignoring any repository named by the environment.
 
@@ -58,6 +111,9 @@ def git(directory, *args):
     makes git exit 128), and GIT_COMMON_DIR goes with GIT_DIR because it
     also names a repository.
     """
+    executable = find_git()
+    if executable is None:
+        raise FileNotFoundError("no git found outside the project")
     dropped = (
         "GIT_DIR",
         "GIT_COMMON_DIR",
@@ -71,7 +127,7 @@ def git(directory, *args):
     env = {key: value for key, value in os.environ.items() if key not in dropped}
     return subprocess.run(
         [
-            "git",
+            executable,
             "-c",
             "safe.bareRepository=explicit",
             "-c",
@@ -80,6 +136,9 @@ def git(directory, *args):
             str(directory),
             *args,
         ],
+        # Start git outside the project too: on Windows a program loads
+        # DLLs it cannot find beside itself from its working directory.
+        cwd=os.path.dirname(executable),
         env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
@@ -149,8 +208,8 @@ if True in states:
     )
 if None in states:
     skip(
-        "git could not confirm that the file is untracked (git is missing "
-        "or the repository could not be read)."
+        "git could not confirm that the file is untracked (no git was found "
+        "on PATH outside the project, or the repository could not be read)."
     )
 
 context = (
