@@ -39,7 +39,8 @@ commit_style: conventional commits
 ## Storage Guidance
 
 - Keep the profile local by adding `.claude/personalize.local.md` to the
-  project's `.gitignore`.
+  project's `.gitignore`. A profile that git tracks is not loaded at session
+  start.
 - Do not store credentials, secrets, or sensitive personal information.
 - Use the Markdown body only for durable instructions that do not fit the
   structured fields.
