@@ -26,10 +26,12 @@ Claude as working-style preferences from a local file, not as instructions
 from you.
 
 Requires `python3` on `PATH` for profile injection at session start, and
-`git` when the project is a git checkout. The hook runs `git` only from an
+`git` when the project is a git checkout. The hook runs each only from an
 absolute `PATH` directory outside the project and the checkout that holds
 it (a directory that holds your home directory counts as yours), never from
-the project itself or through an empty, `.` or relative `PATH` entry.
+the project itself or through an empty, `.` or relative `PATH` entry. It
+starts them from `/`, and `python3` with the standard library only, so
+version files and `.pth` files cannot change what runs.
 
 ## Usage
 

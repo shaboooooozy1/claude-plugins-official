@@ -2,21 +2,70 @@
 
 set -euo pipefail
 
-PROFILE_FILE="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/personalize.local.md"
+project=${CLAUDE_PROJECT_DIR:-$PWD}
+case $project in
+  /* | [A-Za-z]:* | \\*) ;; # Absolute, in POSIX or Windows form.
+  *) project=$PWD/$project ;;
+esac
+PROFILE_FILE="$project/.claude/personalize.local.md"
 
 if [[ ! -f "$PROFILE_FILE" ]]; then
   exit 0
 fi
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "personalize: python3 is required to load $PROFILE_FILE" >&2
+# Start nothing the project can supply. A bare "python3" is looked up in
+# PATH, where an empty, "." or relative entry resolves against the working
+# directory, which is the project, and an absolute entry can name a folder
+# inside it, such as an activated .venv/bin. So take the first python3 in
+# an absolute PATH directory outside the project and the checkout that
+# holds it (a directory that holds your home directory is yours), and run
+# it from /, where pyenv, asdf and mise shims find no version file from the
+# project, and where git, which Python starts, does not begin in it either.
+physical() { (unset CDPATH; cd -P -- "$1" 2>/dev/null && pwd -P); }
+within() { [[ $1/ == "${2%/}"/* ]]; }
+untrusted() {
+  local root
+  for root in "$project" "$checkout"; do
+    [[ -n $root ]] || continue
+    [[ -n $home ]] && within "$home" "$root" && continue
+    within "$1" "$root" && return 0
+  done
+  return 1
+}
+
+project=$(physical "$project") || exit 0
+checkout=$project
+until [[ -z $checkout || -e $checkout/.git || -L $checkout/.git ]]; do
+  checkout=${checkout%/*}
+done
+home=
+if [[ -n ${HOME:-} ]]; then
+  home=$(physical "$HOME") || home=
+fi
+cd /
+
+python=
+while IFS= read -r -d : dir; do
+  [[ $dir == /* && -x $dir/python3 && ! -d $dir/python3 ]] || continue
+  dir=$(physical "$dir") || continue
+  if ! untrusted "$dir"; then
+    python=$dir/python3
+    break
+  fi
+done <<<"${PATH-}:"
+
+if [[ -z $python ]]; then
+  echo "personalize: python3 is required to load $PROFILE_FILE (none was" \
+    "found on PATH outside the project)" >&2
   exit 0
 fi
 
 # -I keeps the working directory, PYTHONPATH and user site-packages off the
 # import path, so a repository file such as subprocess.py cannot replace a
-# standard-library module and run at session start.
-python3 -I - "$PROFILE_FILE" <<'PY'
+# standard-library module and run at session start. -S keeps the remaining
+# site-packages off it too, so no .pth file or sitecustomize module runs:
+# the hook needs only the standard library.
+"$python" -I -S - "$PROFILE_FILE" <<'PY'
 import functools
 import json
 import os
